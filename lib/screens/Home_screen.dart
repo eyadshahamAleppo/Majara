@@ -1,9 +1,12 @@
-//import 'package:ecommerce_app/screens/login.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
 import '../providers/theme.dart';
+import '../services/cart_service.dart';
+import '../theme/index.dart';
 import 'profile.dart';
+import 'cart.dart';
 import '../widgets/floating_stars.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -27,40 +30,80 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final List<Map<String, dynamic>> _products = [
     {
+      'id': 'linear-ceramic-watch',
       'name': 'Linear Ceramic\nWatch',
-      'price': '\$249.00',
-      'image': 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400',
+      'price': 249.00,
+      'image':
+          'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400',
       'badge': 'Bestseller',
+      'color': 'Silver',
+      'size': null,
     },
     {
+      'id': 'studio-audio-one',
       'name': 'Studio Audio One',
-      'price': '\$399.00',
-      'image': 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400',
+      'price': 399.00,
+      'image':
+          'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400',
       'badge': null,
+      'color': 'Black',
+      'size': null,
     },
     {
+      'id': 'crimson-runner-ii',
       'name': 'Crimson Runner II',
-      'price': '\$120.00',
-      'image': 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400',
+      'price': 120.00,
+      'image':
+          'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400',
       'badge': null,
+      'color': 'Red',
+      'size': '42',
     },
     {
+      'id': 'heritage-low-suede',
       'name': 'Heritage Low Suede',
-      'price': '\$85.00',
-      'image': 'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=400',
+      'price': 85.00,
+      'image':
+          'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=400',
       'badge': null,
+      'color': 'Tan',
+      'size': '41',
     },
   ];
+
+  // ── Add to cart helper ────────────────────────
+  Future<void> _addToCart(Map<String, dynamic> product) async {
+    await CartService.instance.addItem(
+      productId: product['id'] as String,
+      name: product['name'] as String,
+      price: (product['price'] as num).toDouble(),
+      image: product['image'] as String,
+      color: product['color'] as String?,
+      size: product['size'] as String?,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${(product['name'] as String).replaceAll('\n', ' ')} added to cart',
+          style: AppTextStyles.bodySm.copyWith(
+            color: context.colors.textPrimary,
+          ),
+        ),
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
-    bool isDark = themeProvider.themeMode == ThemeMode.dark ||
-        (themeProvider.themeMode == ThemeMode.system &&
-            MediaQuery.of(context).platformBrightness == Brightness.dark);
+    final c = context.colors;
+    bool isDark = themeProvider.isDark(context);
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F6F7),
+      backgroundColor: c.scaffoldBg,
       drawer: _buildDrawer(context, isDark),
       body: Stack(
         children: [
@@ -71,26 +114,73 @@ class _HomeScreenState extends State<HomeScreen> {
                 pinned: false,
                 floating: true,
                 snap: true,
-                backgroundColor: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.9) : Colors.white.withValues(alpha: 0.9),
+                backgroundColor: c.surface.withValues(alpha: 0.9),
                 elevation: 0,
                 title: Text(
                   'MAJARA',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.white : Colors.black,
-                    letterSpacing: -1.2,
-                  ),
+                  style: AppTextStyles.brandLogo.copyWith(color: c.textPrimary),
                 ),
                 leading: Builder(
-                  builder: (context) => IconButton(
-                    icon: Icon(Icons.menu, color: isDark ? Colors.white70 : const Color(0xFFABADAE)),
-                    onPressed: () => Scaffold.of(context).openDrawer(),
+                  builder: (ctx) => IconButton(
+                    icon: Icon(Icons.menu, color: c.iconMuted),
+                    onPressed: () => Scaffold.of(ctx).openDrawer(),
                   ),
                 ),
                 actions: [
+                  // Cart icon with badge
+                  StreamBuilder<List<CartItem>>(
+                    stream: CartService.instance.cartStream,
+                    builder: (ctx, snap) {
+                      final count =
+                          snap.data?.fold<int>(0, (s, i) => s + i.quantity) ??
+                          0;
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          IconButton(
+                            icon: Icon(
+                              Icons.shopping_bag_outlined,
+                              color: c.iconMuted,
+                            ),
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const CartScreen(),
+                              ),
+                            ),
+                          ),
+                          if (count > 0)
+                            Positioned(
+                              top: 6,
+                              right: 6,
+                              child: Container(
+                                width: 16,
+                                height: 16,
+                                decoration: BoxDecoration(
+                                  color: c.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    count > 9 ? '9+' : '$count',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
                   IconButton(
-                    icon: Icon(Icons.notifications_outlined, color: isDark ? Colors.white70 : const Color(0xFFABADAE)),
+                    icon: Icon(
+                      Icons.notifications_outlined,
+                      color: c.iconMuted,
+                    ),
                     onPressed: () {},
                   ),
                 ],
@@ -98,11 +188,11 @@ class _HomeScreenState extends State<HomeScreen> {
               SliverToBoxAdapter(
                 child: Column(
                   children: [
-                    _buildSearchBar(isDark),
-                    _buildHeroSection(isDark),
-                    _buildCategoriesSection(isDark),
-                    _buildTopTrendingSection(isDark),
-                    _buildNewArrivalsSection(isDark),
+                    _buildSearchBar(isDark, c),
+                    _buildHeroSection(isDark, c),
+                    _buildCategoriesSection(isDark, c),
+                    _buildTopTrendingSection(isDark, c),
+                    _buildNewArrivalsSection(isDark, c),
                     const SizedBox(height: 120),
                   ],
                 ),
@@ -113,17 +203,19 @@ class _HomeScreenState extends State<HomeScreen> {
             bottom: 20,
             left: 20,
             right: 20,
-            child: _buildBottomNavBar(isDark),
+            child: _buildBottomNavBar(isDark, c),
           ),
-        const FloatingStars(),
+          const FloatingStars(),
         ],
       ),
     );
   }
 
+  // ── Drawer ────────────────────────────────────
   Widget _buildDrawer(BuildContext context, bool isDark) {
+    final c = context.colors;
     final User? user = FirebaseAuth.instance.currentUser;
-    String displayName = "Guest User";
+    String displayName = 'Guest User';
     if (user != null) {
       if (user.displayName != null && user.displayName!.isNotEmpty) {
         displayName = user.displayName!;
@@ -133,21 +225,19 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return Drawer(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+      backgroundColor: c.drawerBg,
       child: Column(
         children: [
           UserAccountsDrawerHeader(
-            decoration: const BoxDecoration(
-              color: Color(0xFF2563EB),
-            ),
+            decoration: BoxDecoration(color: c.primary),
             currentAccountPicture: CircleAvatar(
               backgroundColor: Colors.white,
               child: Text(
-                displayName.isNotEmpty ? displayName[0].toUpperCase() : "U",
-                style: const TextStyle(
+                displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U',
+                style: TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF2563EB),
+                  color: c.primary,
                 ),
               ),
             ),
@@ -160,55 +250,57 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             accountEmail: Text(
-              user?.email ?? "No email found",
+              user?.email ?? 'No email found',
               style: const TextStyle(color: Colors.white70),
             ),
           ),
-
           _buildDrawerItem(
-  icon: Icons.person_outline_rounded,
-  title: 'Profile',
-  isDark: isDark,
-  onTap: () {
-    Navigator.pop(context);
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const ProfileScreen()),
-    );
-  },
-),
+            icon: Icons.person_outline_rounded,
+            title: 'Profile',
+            c: c,
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ProfileScreen()),
+              );
+            },
+          ),
+          _buildDrawerItem(
+            icon: Icons.shopping_cart_outlined,
+            title: 'Cart',
+            c: c,
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CartScreen()),
+              );
+            },
+          ),
           _buildDrawerItem(
             icon: Icons.settings_outlined,
             title: 'Settings',
-            isDark: isDark,
-            onTap: () {
+            c: c,
+            onTap: () => Navigator.pop(context),
+          ),
+          const Spacer(),
+          Divider(color: c.divider),
+          _buildDrawerItem(
+            icon: Icons.logout_rounded,
+            title: 'Logout',
+            c: c,
+            textColor: c.error,
+            onTap: () async {
               Navigator.pop(context);
+              await FirebaseAuth.instance.signOut();
+              if (mounted) {
+                Navigator.of(
+                  context,
+                ).pushNamedAndRemoveUntil('/login', (r) => false);
+              }
             },
           ),
-
-          const Spacer(), 
-          
-          Divider(color: isDark ? Colors.white12 : Colors.grey[300]),
-
-          _buildDrawerItem(
-  icon: Icons.logout_rounded,
-  title: 'Logout',
-  isDark: isDark,
-  textColor: Colors.red,
-  onTap: () async {
-    try {
-      Navigator.pop(context); 
-
-      await FirebaseAuth.instance.signOut();
-
-      if (context.mounted) {
-        Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
-      }
-    } catch (e) {
-      debugPrint("Error during logout: $e");
-    }
-  },
-),
           const SizedBox(height: 20),
         ],
       ),
@@ -218,39 +310,35 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildDrawerItem({
     required IconData icon,
     required String title,
-    required bool isDark,
+    required AppColors c,
     required VoidCallback onTap,
     Color? textColor,
   }) {
     return ListTile(
-      leading: Icon(
-        icon, 
-        color: textColor ?? (isDark ? Colors.white70 : Colors.black87),
-      ),
+      leading: Icon(icon, color: textColor ?? c.iconPrimary),
       title: Text(
         title,
-        style: TextStyle(
-          color: textColor ?? (isDark ? Colors.white : Colors.black87),
-          fontSize: 16,
-          fontWeight: textColor != null ? FontWeight.bold : FontWeight.normal,
+        style: AppTextStyles.labelLg.copyWith(
+          color: textColor ?? c.textPrimary,
         ),
       ),
       onTap: onTap,
     );
   }
 
-  Widget _buildSearchBar(bool isDark) {
+  // ── Search bar ────────────────────────────────
+  Widget _buildSearchBar(bool isDark, AppColors c) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         height: 55,
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          color: c.surface,
           borderRadius: BorderRadius.circular(30),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+              color: c.navShadow,
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -258,14 +346,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         child: Row(
           children: [
-            Icon(Icons.search, color: isDark ? Colors.white60 : const Color(0xFFABADAE)),
+            Icon(Icons.search, color: c.iconMuted),
             const SizedBox(width: 12),
             Text(
               'What are you looking for?',
-              style: TextStyle(
-                color: isDark ? Colors.white60 : const Color(0xFFABADAE),
-                fontSize: 14,
-              ),
+              style: AppTextStyles.bodySm.copyWith(color: c.iconMuted),
             ),
           ],
         ),
@@ -273,13 +358,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildHeroSection(bool isDark) {
+  // ── Hero section ──────────────────────────────
+  Widget _buildHeroSection(bool isDark, AppColors c) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
       child: Container(
         height: 500,
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF1F2),
+          color: c.surfaceVariant,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Stack(
@@ -301,8 +387,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
                   colors: [
-                    isDark ? const Color(0xFF0F172A).withValues(alpha: 0.6) : const Color(0xFFEFF1F2),
-                    Colors.transparent
+                    c.scaffoldBg.withValues(alpha: 0.6),
+                    Colors.transparent,
                   ],
                 ),
               ),
@@ -315,13 +401,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB),
+                      color: c.primary,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Text('NEW SEASON',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+                    child: const Text(
+                      'NEW SEASON',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 24),
                   Text(
@@ -330,7 +425,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       fontSize: 48,
                       fontWeight: FontWeight.w800,
                       height: 1.1,
-                      color: isDark ? Colors.white : Colors.black,
+                      color: c.textPrimary,
                     ),
                   ),
                 ],
@@ -342,7 +437,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildCategoriesSection(bool isDark) {
+  // ── Categories ────────────────────────────────
+  Widget _buildCategoriesSection(bool isDark, AppColors c) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 32),
       child: Column(
@@ -354,21 +450,13 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Text(
                   'Categories',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : const Color(0xFF2C2F30),
-                  ),
+                  style: AppTextStyles.h2.copyWith(color: c.textPrimary),
                 ),
                 TextButton(
                   onPressed: () {},
-                  child: const Text(
+                  child: Text(
                     'View All',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF2563EB),
-                    ),
+                    style: AppTextStyles.labelSm.copyWith(color: c.primary),
                   ),
                 ),
               ],
@@ -383,17 +471,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 final index = entry.key;
                 final category = entry.value;
                 final isSelected = _selectedCategoryIndex == index;
-
                 return Padding(
                   padding: const EdgeInsets.only(right: 28),
                   child: Column(
                     children: [
                       GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _selectedCategoryIndex = isSelected ? -1 : index;
-                          });
-                        },
+                        onTap: () => setState(() {
+                          _selectedCategoryIndex = isSelected ? -1 : index;
+                        }),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 400),
                           width: 75,
@@ -404,34 +489,35 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ? const RadialGradient(
                                     center: Alignment(-0.3, -0.4),
                                     radius: 0.8,
-                                    colors: [
-                                      Color(0xFF7DD3FC),
-                                      Color(0xFF2563EB),
-                                      Color(0xFF0F172A),
-                                    ],
+                                    colors: kNavGradient,
                                     stops: [0.0, 0.5, 1.0],
                                   )
                                 : RadialGradient(
                                     center: const Alignment(-0.3, -0.4),
                                     radius: 0.8,
                                     colors: isDark
-                                        ? [const Color(0xFF334155), const Color(0xFF1E293B)]
-                                        : [const Color(0xFFF9FAFB), const Color(0xFFD1D5DB)],
+                                        ? [
+                                            const Color(0xFF334155),
+                                            const Color(0xFF1E293B),
+                                          ]
+                                        : [
+                                            const Color(0xFFF9FAFB),
+                                            const Color(0xFFD1D5DB),
+                                          ],
                                   ),
                             boxShadow: [
                               BoxShadow(
                                 color: isSelected
-                                    ? const Color(0xFF2563EB).withValues(alpha: 0.4)
-                                    : Colors.black.withValues(alpha: isDark ? 0.3 : 0.1),
+                                    ? c.primary.withValues(alpha: 0.4)
+                                    : c.navShadow,
                                 blurRadius: isSelected ? 15 : 10,
                                 offset: const Offset(0, 6),
-                                spreadRadius: 1,
                               ),
                             ],
                           ),
                           child: Icon(
                             category['icon'] as IconData,
-                            color: isSelected ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF4B5563)),
+                            color: isSelected ? Colors.white : c.iconPrimary,
                             size: 26,
                           ),
                         ),
@@ -442,8 +528,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: isSelected ? (isDark ? Colors.blue : const Color(0xFF0F172A)) : (isDark ? Colors.white60 : const Color(0xFF4B5563)),
                           letterSpacing: 1.1,
+                          color: isSelected ? c.primary : c.iconMuted,
                         ),
                       ),
                     ],
@@ -457,7 +543,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildTopTrendingSection(bool isDark) {
+  // ── Top trending ──────────────────────────────
+  Widget _buildTopTrendingSection(bool isDark, AppColors c) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 48),
       child: Column(
@@ -467,18 +554,13 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Text(
                 'Top Trending',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  color: isDark ? Colors.white : const Color(0xFF2C2F30),
-                  letterSpacing: -0.75,
-                ),
+                style: AppTextStyles.h3.copyWith(color: c.textPrimary),
               ),
               Row(
                 children: [
-                  _buildArrowButton(Icons.arrow_back_ios_new, () {}, isDark),
+                  _buildArrowButton(Icons.arrow_back_ios_new, () {}, c),
                   const SizedBox(width: 8),
-                  _buildArrowButton(Icons.arrow_forward_ios, () {}, isDark),
+                  _buildArrowButton(Icons.arrow_forward_ios, () {}, c),
                 ],
               ),
             ],
@@ -491,34 +573,38 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisCount: 2,
               crossAxisSpacing: 20,
               mainAxisSpacing: 24,
-              childAspectRatio: 0.68,
+              childAspectRatio: 0.62, // slightly taller to fit the Add button
             ),
             itemCount: _products.length,
-            itemBuilder: (context, index) {
-              return _buildProductCard(_products[index], isDark);
-            },
+            itemBuilder: (context, i) =>
+                _buildProductCard(_products[i], isDark, c),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildArrowButton(IconData icon, VoidCallback onTap, bool isDark) {
+  Widget _buildArrowButton(IconData icon, VoidCallback onTap, AppColors c) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
         width: 38,
         height: 38,
         decoration: BoxDecoration(
-          border: Border.all(color: isDark ? Colors.white24 : const Color(0xFFABADAE).withValues(alpha: 0.3)),
+          border: Border.all(color: c.border),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Icon(icon, size: 12, color: isDark ? Colors.white : const Color(0xFF2C2F30)),
+        child: Icon(icon, size: 12, color: c.textPrimary),
       ),
     );
   }
 
-  Widget _buildProductCard(Map<String, dynamic> product, bool isDark) {
+  // ── Product card ──────────────────────────────
+  Widget _buildProductCard(
+    Map<String, dynamic> product,
+    bool isDark,
+    AppColors c,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -534,6 +620,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   fit: BoxFit.cover,
                 ),
               ),
+              // Favourite button
               Positioned(
                 top: 12,
                 right: 12,
@@ -541,51 +628,73 @@ class _HomeScreenState extends State<HomeScreen> {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.9) : Colors.white.withValues(alpha: 0.9),
+                    color: c.surface.withValues(alpha: 0.9),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(Icons.favorite_border, size: 16, color: isDark ? Colors.white : const Color(0xFF2C2F30)),
+                  child: Icon(
+                    Icons.favorite_border,
+                    size: 16,
+                    color: c.textPrimary,
+                  ),
                 ),
               ),
+              // Badge
               if (product['badge'] != null)
                 Positioned(
                   bottom: 12,
                   left: 12,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFF0C0F10),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       product['badge'] as String,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
-                      ),
+                      style: AppTextStyles.badge,
                     ),
                   ),
                 ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Text(
           product['name'] as String,
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF2C2F30), height: 1.3),
+          style: AppTextStyles.productName.copyWith(color: c.textPrimary),
         ),
         const SizedBox(height: 4),
-        Text(
-          product['price'] as String,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              '\$${(product['price'] as num).toStringAsFixed(2)}',
+              style: AppTextStyles.productPrice,
+            ),
+            // ── Add to Cart button ────────────────
+            GestureDetector(
+              onTap: () => _addToCart(product),
+              child: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: c.primary,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.add, color: Colors.white, size: 18),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 
-  Widget _buildNewArrivalsSection(bool isDark) {
+  // ── New arrivals ──────────────────────────────
+  Widget _buildNewArrivalsSection(bool isDark, AppColors c) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 48),
       child: Column(
@@ -593,30 +702,36 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Text(
             'New Arrivals',
-            style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF2C2F30), letterSpacing: -0.75),
+            style: AppTextStyles.h3.copyWith(color: c.textPrimary),
           ),
           const SizedBox(height: 32),
           _buildArrivalItem(
-            imageUrl: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800',
+            imageUrl:
+                'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800',
             tag: 'EXCLUSIVES',
             title: 'Elevated Basics',
             height: 400,
+            c: c,
             isDark: isDark,
           ),
           const SizedBox(height: 20),
           _buildArrivalItem(
-            imageUrl: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=800',
+            imageUrl:
+                'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=800',
             tag: 'INTERIOR',
             title: 'Living Spaces',
             height: 280,
+            c: c,
             isDark: isDark,
           ),
           const SizedBox(height: 20),
           _buildArrivalItem(
-            imageUrl: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800',
+            imageUrl:
+                'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800',
             tag: 'TECH STYLE',
             title: 'Minimal Gear',
             height: 280,
+            c: c,
             isDark: isDark,
           ),
         ],
@@ -624,7 +739,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildArrivalItem({required String imageUrl, required String tag, required String title, required double height, required bool isDark}) {
+  Widget _buildArrivalItem({
+    required String imageUrl,
+    required String tag,
+    required String title,
+    required double height,
+    required AppColors c,
+    required bool isDark,
+  }) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Stack(
@@ -642,7 +764,10 @@ class _HomeScreenState extends State<HomeScreen> {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Colors.transparent, (isDark ? Colors.black : const Color(0xFF2C2F30)).withValues(alpha: 0.5)],
+                colors: [
+                  Colors.transparent,
+                  c.textPrimary.withValues(alpha: 0.5),
+                ],
               ),
             ),
           ),
@@ -652,9 +777,9 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tag, style: const TextStyle(color: Color(0xFFBFDBFE), fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 1.2)),
+                Text(tag, style: AppTextStyles.sectionTag),
                 const SizedBox(height: 4),
-                Text(title, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700, height: 1.1)),
+                Text(title, style: AppTextStyles.heroTitle),
               ],
             ),
           ),
@@ -663,23 +788,25 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildBottomNavBar(bool isDark) {
+  // ── Bottom nav bar ────────────────────────────
+  Widget _buildBottomNavBar(bool isDark, AppColors c) {
     final items = [
       {'icon': Icons.home_rounded, 'label': 'HOME'},
       {'icon': Icons.search, 'label': 'SEARCH'},
-      {'icon': Icons.favorite_border_rounded, 'label': 'FAVORITE'},
+      {'icon': Icons.favorite_border_rounded, 'label': 'FAVES'},
       {'icon': Icons.shopping_bag_outlined, 'label': 'CART'},
       {'icon': Icons.person_outline, 'label': 'PROFILE'},
     ];
+
     return Container(
       height: 85,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: c.navBg,
         borderRadius: BorderRadius.circular(40),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.1),
+            color: c.navShadow,
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -693,12 +820,17 @@ class _HomeScreenState extends State<HomeScreen> {
           final isSelected = _currentIndex == index;
 
           return GestureDetector(
-            onTap: (){
+            onTap: () {
               setState(() => _currentIndex = index);
-              if(index == 4){
+              if (index == 3) {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_)=> const ProfileScreen())
+                  MaterialPageRoute(builder: (_) => const CartScreen()),
+                );
+              } else if (index == 4) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ProfileScreen()),
                 );
               }
             },
@@ -712,21 +844,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     ? const RadialGradient(
                         center: Alignment(-0.3, -0.4),
                         radius: 0.8,
-                        colors: [
-                          Color(0xFF7DD3FC),
-                          Color(0xFF2563EB),
-                          Color(0xFF0F172A),
-                        ],
+                        colors: kNavGradient,
                         stops: [0.0, 0.5, 1.0],
                       )
                     : null,
                 boxShadow: isSelected
                     ? [
                         BoxShadow(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+                          color: c.primary.withValues(alpha: 0.3),
                           blurRadius: 8,
                           offset: const Offset(0, 4),
-                        )
+                        ),
                       ]
                     : null,
               ),
@@ -735,19 +863,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Icon(
                     item['icon'] as IconData,
-                    color: isSelected ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF2C2F30)),
+                    color: isSelected ? Colors.white : c.iconPrimary,
                     size: 20,
                   ),
-                  if (isSelected) const SizedBox(height: 2),
-                  if (isSelected)
+                  if (isSelected) ...[
+                    const SizedBox(height: 2),
                     Text(
                       item['label'] as String,
-                      style: const TextStyle(
-                        fontSize: 7,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
+                      style: AppTextStyles.navLabel,
                     ),
+                  ],
                 ],
               ),
             ),

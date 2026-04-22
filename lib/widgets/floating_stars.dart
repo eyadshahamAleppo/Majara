@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../theme/index.dart'; // context.colors
 
 class FloatingStars extends StatefulWidget {
   const FloatingStars({super.key});
@@ -10,31 +11,37 @@ class FloatingStars extends StatefulWidget {
 
 class _FloatingStarsState extends State<FloatingStars>
     with TickerProviderStateMixin {
-  late List<_Star> _stars;
-  late List<AnimationController> _controllers;
-  late List<Animation<double>> _animations;
+  late final List<_Star> _stars;
+  late final List<AnimationController> _controllers;
+  late final List<Animation<double>> _animations;
 
   @override
   void initState() {
     super.initState();
     final random = Random();
-    _stars = List.generate(30, (i) => _Star(
-      size: random.nextDouble() * 3 + 2,
-      x: random.nextDouble(),
-      y: random.nextDouble(),
-      delay: random.nextDouble() * 5,
-      duration: random.nextDouble() * 3 + 2,
-    ));
+    _stars = List.generate(
+      30,
+      (_) => _Star(
+        size: random.nextDouble() * 3 + 2,
+        x: random.nextDouble(),
+        y: random.nextDouble(),
+        delay: random.nextDouble() * 5,
+        duration: random.nextDouble() * 3 + 2,
+      ),
+    );
 
-    _controllers = _stars.map((star) => AnimationController(
-      vsync: this,
-      duration: Duration(milliseconds: (star.duration * 1000).toInt()),
-    )).toList();
+    _controllers = _stars
+        .map((s) => AnimationController(
+              vsync: this,
+              duration: Duration(milliseconds: (s.duration * 1000).toInt()),
+            ))
+        .toList();
 
-    _animations = _controllers.map((c) =>
-      Tween<double>(begin: 0, end: 1).animate(
-        CurvedAnimation(parent: c, curve: Curves.easeInOut),
-      )).toList();
+    _animations = _controllers
+        .map((c) => Tween<double>(begin: 0, end: 1).animate(
+              CurvedAnimation(parent: c, curve: Curves.easeInOut),
+            ))
+        .toList();
 
     for (int i = 0; i < _controllers.length; i++) {
       Future.delayed(
@@ -48,42 +55,36 @@ class _FloatingStarsState extends State<FloatingStars>
 
   @override
   void dispose() {
-    for (final c in _controllers) {
-      c.dispose();
-    }
+    for (final c in _controllers) c.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final starColor = isDark ? Colors.white : const Color(0xFF2563EB);
-    final opacity = isDark ? 0.6 : 0.8;
+    final c = context.colors; // ← theme-aware colours, no isDark check needed
 
     return Stack(
       children: List.generate(_stars.length, (i) {
         return AnimatedBuilder(
           animation: _animations[i],
-          builder: (context, child) {
-            return Positioned(
-              left: _stars[i].x * MediaQuery.of(context).size.width,
-              top: _stars[i].y * MediaQuery.of(context).size.height,
-              child: Opacity(
-                opacity: _animations[i].value * opacity,
-                child: Transform.scale(
-                  scale: _animations[i].value,
-                  child: Container(
-                    width: _stars[i].size,
-                    height: _stars[i].size,
-                    decoration: BoxDecoration(
-                      color: starColor,
-                      shape: BoxShape.circle,
-                    ),
+          builder: (context, _) => Positioned(
+            left: _stars[i].x * MediaQuery.of(context).size.width,
+            top: _stars[i].y * MediaQuery.of(context).size.height,
+            child: Opacity(
+              opacity: _animations[i].value * c.starOpacity,
+              child: Transform.scale(
+                scale: _animations[i].value,
+                child: Container(
+                  width: _stars[i].size,
+                  height: _stars[i].size,
+                  decoration: BoxDecoration(
+                    color: c.starColor,
+                    shape: BoxShape.circle,
                   ),
                 ),
               ),
-            );
-          },
+            ),
+          ),
         );
       }),
     );
@@ -91,17 +92,12 @@ class _FloatingStarsState extends State<FloatingStars>
 }
 
 class _Star {
-  final double size;
-  final double x;
-  final double y;
-  final double delay;
-  final double duration;
-
-  _Star({
+  const _Star({
     required this.size,
     required this.x,
     required this.y,
     required this.delay,
     required this.duration,
   });
+  final double size, x, y, delay, duration;
 }

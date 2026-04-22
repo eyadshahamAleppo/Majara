@@ -1,4 +1,4 @@
-import 'package:ecommerce_app/screens/Home_screen.dart';
+import 'package:ecommerce_app/screens/home_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -9,6 +9,7 @@ import 'firebase_options.dart';
 import 'screens/onboarding.dart';
 import 'screens/login.dart';
 import 'providers/theme.dart';
+import 'theme/index.dart'; // ← single import for all theme files
 
 void main() async {
   WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
@@ -19,14 +20,15 @@ void main() async {
   );
 
   final prefs = await SharedPreferences.getInstance();
-  await prefs.setBool('seen_onboarding', true); // زياده لحد ما نخلص الابلكيشن ده اللي بيخليه كل مره كانها اول مره
+  // TODO: remove the line below once you want onboarding shown once only
+  await prefs.setBool('seen_onboarding', true);
   final seenOnboarding = prefs.getBool('seen_onboarding') ?? false;
 
   FlutterNativeSplash.remove();
 
   runApp(
     ChangeNotifierProvider(
-      create: (context) => ThemeProvider(),
+      create: (_) => ThemeProvider(),
       child: MyApp(seenOnboarding: seenOnboarding),
     ),
   );
@@ -44,25 +46,9 @@ class MyApp extends StatelessWidget {
       title: 'Majara',
       debugShowCheckedModeBanner: false,
       themeMode: themeProvider.themeMode,
-      theme: ThemeData(
-        brightness: Brightness.light,
-        scaffoldBackgroundColor: const Color(0xFFF5F6F7),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2563EB),
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF0F172A),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF3B82F6),
-          brightness: Brightness.dark,
-          surface: const Color(0xFF1E293B),
-        ),
-        useMaterial3: true,
-      ),
+      // ↓ All theme tokens now come from AppTheme — no more inline ThemeData
+      theme:     AppTheme.light,
+      darkTheme: AppTheme.dark,
       home: StreamBuilder<User?>(
         stream: FirebaseAuth.instance.authStateChanges(),
         builder: (context, snapshot) {
@@ -71,18 +57,16 @@ class MyApp extends StatelessWidget {
               body: Center(child: CircularProgressIndicator()),
             );
           }
-
-          if (snapshot.hasData) {
-            return const HomeScreen();
-          }
-
-          return seenOnboarding ? const LoginScreen() : const OnboardingScreen();
+          if (snapshot.hasData) return const HomeScreen();
+          return seenOnboarding
+              ? const LoginScreen()
+              : const OnboardingScreen();
         },
       ),
       routes: {
-        '/onboarding': (context) => const OnboardingScreen(),
-        '/login': (context) => const LoginScreen(),
-        '/home': (context) => const HomeScreen(),
+        '/onboarding': (_) => const OnboardingScreen(),
+        '/login'     : (_) => const LoginScreen(),
+        '/home'      : (_) => const HomeScreen(),
       },
     );
   }

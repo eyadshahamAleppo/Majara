@@ -3,28 +3,34 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeProvider extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.system;
-  final String _key = "theme_mode";
+  static const _key = 'theme_mode';
 
   ThemeMode get themeMode => _themeMode;
+
+  /// Returns true if the effective mode is dark, taking system preference
+  /// into account when [themeMode] is [ThemeMode.system].
+  bool isDark(BuildContext context) {
+    if (_themeMode == ThemeMode.dark) return true;
+    if (_themeMode == ThemeMode.light) return false;
+    return MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+  }
 
   ThemeProvider() {
     _loadFromPrefs();
   }
 
-  void toggleTheme(bool isDark) async {
-    _themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
+  void toggleTheme(bool toDark) async {
+    _themeMode = toDark ? ThemeMode.dark : ThemeMode.light;
     notifyListeners();
-    
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_key, isDark ? 1 : 0);
+    await prefs.setInt(_key, toDark ? 1 : 0);
   }
 
   void _loadFromPrefs() async {
     final prefs = await SharedPreferences.getInstance();
-    int? savedTheme = prefs.getInt(_key);
-    
-    if (savedTheme != null) {
-      _themeMode = (savedTheme == 1) ? ThemeMode.dark : ThemeMode.light;
+    final saved = prefs.getInt(_key);
+    if (saved != null) {
+      _themeMode = saved == 1 ? ThemeMode.dark : ThemeMode.light;
       notifyListeners();
     }
   }

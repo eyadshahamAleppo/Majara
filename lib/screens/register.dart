@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'login.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'Home_screen.dart';
+import 'home_screen.dart';
 import 'package:provider/provider.dart';
 import '../providers/theme.dart';
 import '../widgets/floating_stars.dart';
@@ -128,7 +128,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                       Switch(
                         value: isDark,
-                        activeColor: const Color(0xFF3B82F6),
+                        activeThumbColor: const Color(0xFF3B82F6),
                         onChanged: (value) => themeProvider.toggleTheme(value),
                       ),
                     ],
